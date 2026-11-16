@@ -43,7 +43,7 @@ def stroke_sort_key(item):
         "古": 5, "出": 5, "包": 5, "半": 5, "平": 5, "正": 5, "母": 5, "民": 5, "生": 5, "白": 5, "目": 5, "立": 5, "示": 5, "石": 5, "禾": 5, "四": 5,
         "光": 6, "再": 6, "同": 6, "名": 6, "后": 6, "好": 6, "字": 6, "安": 6, "朱": 6, "江": 6, "百": 6, "竹": 6, "米": 6, "老": 6, "西": 6,
         "告": 7, "宋": 7, "李": 7, "吳": 7, "林": 7, "何": 7, "余": 7, "沈": 7, "汪": 7, "初": 7, "吹": 7, "我": 7,
-        "周": 8, "披": 8, "雨": 8, "夜": 8, "突": 9, "倒": 10, "國": 11, "晴": 12, "經": 13, "蔡": 14, "樂": 15, "獨": 16, "隱": 17
+        "周": 8, "披": 8, "雨": 8, "夜": 8, "突": 9, "倒": 10, "國": 11, "晴": 12, "經": 13, "蔡": 14, "樂": 15, "獨": 16, "隱": 17,
     }
 
     # 取得第一個字的筆劃數，若未在預設集中則備用比對
@@ -58,7 +58,11 @@ def stroke_sort_key(item):
 
 
 # --- 1. 頁面基本設定 ---
-st.set_page_config(page_title="🎸 街頭藝人線上點歌本", layout="centered", initial_sidebar_state="expanded")
+st.set_page_config(
+    page_title="🎸 街頭藝人線上點歌本",
+    layout="centered",
+    initial_sidebar_state="expanded",
+)
 
 # --- 雲端永久儲存同步核心 (GitHub API 自動偵測與同步) ---
 PWD_FILE = "admin_password.txt"
@@ -72,7 +76,9 @@ def _detect_git_info():
         if os.path.exists(".git/config"):
             with open(".git/config", "r", encoding="utf-8", errors="ignore") as f:
                 cfg = f.read()
-            m = re.search(r"github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?\s*$", cfg, re.MULTILINE)
+            m = re.search(
+                r"github\.com[:/]([^/\s]+/[^/\s]+?)(?:\.git)?\s*$", cfg, re.MULTILINE
+            )
             if m:
                 repo = m.group(1).strip()
         if os.path.exists(".git/HEAD"):
@@ -161,7 +167,9 @@ def pull_from_github(filepath):
         try:
             branch = branch or "main"
             raw_url = f"https://raw.githubusercontent.com/{repo}/{branch}/{filepath}"
-            req = urllib.request.Request(raw_url, headers={"User-Agent": "Streamlit-Songbook-App"})
+            req = urllib.request.Request(
+                raw_url, headers={"User-Agent": "Streamlit-Songbook-App"}
+            )
             with urllib.request.urlopen(req, timeout=10) as resp:
                 raw_bytes = resp.read()
                 if raw_bytes:
@@ -176,9 +184,15 @@ def pull_from_github(filepath):
 def push_to_github(filepath, commit_msg="Sync data"):
     token, repo, branch = _get_github_config()
     if not token:
-        return False, "請在上方「☁️ 雲端永久儲存設定」或 Streamlit Secrets 填入 GITHUB_TOKEN"
+        return (
+            False,
+            "請在上方「☁️ 雲端永久儲存設定」或 Streamlit Secrets 填入 GITHUB_TOKEN",
+        )
     if not repo:
-        return False, "無法自動偵測 GitHub 倉庫名稱，請在 Streamlit Secrets 設定 GITHUB_REPO"
+        return (
+            False,
+            "無法自動偵測 GitHub 倉庫名稱，請在 Streamlit Secrets 設定 GITHUB_REPO",
+        )
     if not os.path.exists(filepath):
         return False, f"找不到檔案 {filepath}"
     try:
@@ -220,22 +234,25 @@ if not os.path.exists(PWD_FILE):
         f.write("123456")
     push_to_github(PWD_FILE, "Initialize admin password")
 
+
 def get_admin_password():
     if os.path.exists(PWD_FILE):
         with open(PWD_FILE, "r", encoding="utf-8") as f:
             return f.read().strip()
     return "123456"
 
+
 def set_admin_password(new_pwd):
     with open(PWD_FILE, "w", encoding="utf-8") as f:
         f.write(str(new_pwd).strip())
     return push_to_github(PWD_FILE, "Update admin password")
 
+
 # 🎯 核心樣式修正：打造活潑視覺風格，優化按鈕互動與行動端表現，縮小選單與元件間隔
 st.markdown(
     """
     <style>
-    /* 1. 隱藏 Streamlit 右上角選單中可能暴露 / 原始碼檢視按鈕，並固定顯示左側選單 */
+    /* 1. 隱藏 Streamlit 右上角選單中可能暴露 / 原始碼檢視按鈕，並固定顯示左側選單（網頁版維持顯示，手機版隱藏） */
     #MainMenu {visibility: hidden;}
     footer {visibility: hidden;}
     header {background: transparent !important;}
@@ -249,12 +266,19 @@ st.markdown(
             min-width: 21rem !important;
         }
     }
-    
+    @media (max-width: 767px) {
+        section[data-testid="stSidebar"],
+        [data-testid="stSidebarCollapsedControl"],
+        [data-testid="collapsedControl"] {
+            display: none !important;
+        }
+    }
+
     /* 背景視覺漸層與主題優化 */
     .stApp {
         background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
     }
-    
+
     /* 2. 選單大標題與字體微調 */
     h1 {
         font-weight: 800 !important;
@@ -290,12 +314,12 @@ st.markdown(
         box-shadow: 0 4px 14px rgba(79, 70, 229, 0.3) !important;
     }
     div[data-testid="stAlert"] p,
-    div[data-testid="stAlert"] div, 
+    div[data-testid="stAlert"] div,
     div[data-testid="stAlert"] span {
         color: #ffffff !important;
         font-weight: 700 !important;
     }
-    
+
     /* 3. 按鈕內部文字與極致縮小間隔樣式 */
     div.stButton > button p {
         font-size: 17px !important;
@@ -304,14 +328,14 @@ st.markdown(
         margin: 0 !important;
         padding: 0 !important;
     }
-    
+
     /* 4. Radio 選項容器與字體活潑化 */
     div.stRadio label p {
         font-size: 18px !important;
         font-weight: 800 !important;
         color: #0f172a !important;
     }
-    
+
     div.stRadio > div {
         background-color: #ffffff;
         padding: 6px 12px;
@@ -327,7 +351,7 @@ st.markdown(
     div[data-testid="stVerticalBlock"] {
         gap: 0.2rem !important;
     }
-    
+
     /* 5. 核心按鈕動態與高度/間隔極致緊湊化修正 */
     div.stButton > button {
         min-height: 38px !important;
@@ -378,7 +402,7 @@ st.markdown(
         font-weight: 700 !important;
         color: #4338ca !important;
     }
-    
+
     /* 7. 強制手機版與電腦版皆維持 2 欄並列排版，並緊密欄間距 */
     [data-testid="stHorizontalBlock"] {
         display: flex !important;
@@ -428,7 +452,7 @@ if not os.path.exists(DATA_FILE):
 # 讀取實體檔案
 df = pd.read_csv(DATA_FILE, encoding="utf-8").fillna("").astype(str)
 
-# --- 3. 側邊欄：模式切換 ---
+# --- 3. 側邊欄：模式切換面板 ---
 st.sidebar.title("⚙️ 模式切換面板")
 mode = st.sidebar.radio(
     "請選擇當前模式：",
@@ -451,7 +475,9 @@ if "管理員" in mode:
 
         _cfg_token, _cfg_repo, _ = _get_github_config()
         if not _cfg_token:
-            with st.expander("☁️ 雲端永久儲存設定（首次設定後重啟永不遺失）", expanded=True):
+            with st.expander(
+                "☁️ 雲端永久儲存設定（首次設定後重啟永不遺失）", expanded=True
+            ):
                 st.caption(
                     f"已自動偵測 GitHub 倉庫：`{_cfg_repo or '未偵測到'}`。"
                     "請在 Streamlit Cloud 後台 Secrets 加入 `GITHUB_TOKEN`，或先在此貼上金鑰以立即同步："
@@ -464,18 +490,24 @@ if "管理員" in mode:
                 )
                 if input_token.strip():
                     st.session_state.runtime_github_token = input_token.strip()
-                    if st.button("☁️ 立即將目前歌單與密碼永久同步至 GitHub", key="sync_now_btn"):
+                    if st.button(
+                        "☁️ 立即將目前歌單與密碼永久同步至 GitHub", key="sync_now_btn"
+                    ):
                         ok1, msg1 = push_to_github(PWD_FILE, "Sync admin password")
                         ok2, msg2 = push_to_github(DATA_FILE, "Sync song list")
                         if ok1 and ok2:
-                            st.success("🎉 已成功永久寫入 GitHub！建議將此 Token 存入 Streamlit Secrets 以免主機重啟後需重填。")
+                            st.success(
+                                "🎉 已成功永久寫入 GitHub！建議將此 Token 存入 Streamlit Secrets 以免主機重啟後需重填。"
+                            )
                         else:
                             st.error(f"❌ 同步失敗：{msg2 if not ok2 else msg1}")
 
         # 🔐 新增修改密碼功能選單
         with st.expander("🔐 變更管理員登入密碼", expanded=False):
             new_pwd = st.text_input("請輸入新密碼：", type="password", key="new_pwd_input")
-            confirm_pwd = st.text_input("再次確認新密碼：", type="password", key="confirm_pwd_input")
+            confirm_pwd = st.text_input(
+                "再次確認新密碼：", type="password", key="confirm_pwd_input"
+            )
             if st.button("💾 儲存新密碼", key="save_pwd_btn"):
                 if not new_pwd.strip():
                     st.warning("⚠️ 密碼不可為空！")
@@ -484,10 +516,14 @@ if "管理員" in mode:
                 else:
                     sync_ok, sync_msg = set_admin_password(new_pwd)
                     if sync_ok:
-                        st.success("🎉 管理員密碼已成功更新並永久儲存！後續登入請使用新密碼。")
+                        st.success(
+                            "🎉 管理員密碼已成功更新並永久儲存！後續登入請使用新密碼。"
+                        )
                         st.balloons()
                     else:
-                        st.warning(f"⚠️ 本機密碼已更新，但雲端永久同步未完成：{sync_msg}")
+                        st.warning(
+                            f"⚠️ 本機密碼已更新，但雲端永久同步未完成：{sync_msg}"
+                        )
 
         st.markdown("### 📋 方式一：複製貼上更新（💯 實體寫入，手機 100% 絕對同步）")
         paste_data = st.text_area(
@@ -509,17 +545,23 @@ if "管理員" in mode:
                     required_cols = ["歌手名稱", "歌曲名稱", "歌詞", "分類"]
                     if all(col in new_df.columns for col in required_cols):
                         for col in required_cols:
-                            new_df[col] = new_df[col].fillna("").astype(str).str.strip()
+                            new_df[col] = (
+                                new_df[col].fillna("").astype(str).str.strip()
+                            )
                         new_df[required_cols].to_csv(
                             DATA_FILE, index=False, encoding="utf-8"
                         )
-                        sync_ok, sync_msg = push_to_github(DATA_FILE, "Update song list")
+                        sync_ok, sync_msg = push_to_github(
+                            DATA_FILE, "Update song list"
+                        )
                         if sync_ok:
                             st.success("🎉 歌單已永久寫入雲端與硬碟檔案！")
                             st.balloons()
                             st.rerun()
                         else:
-                            st.warning(f"⚠️ 本機歌單已更新，但雲端永久同步未完成：{sync_msg}")
+                            st.warning(
+                                f"⚠️ 本機歌單已更新，但雲端永久同步未完成：{sync_msg}"
+                            )
                     else:
                         st.error("❌ 欄位不符！請確認包含：歌手名稱、歌曲名稱、歌詞、分類")
                 except Exception as e:
@@ -530,11 +572,14 @@ if "管理員" in mode:
 
 # --- 5. 觀眾模式 📱 ---
 else:
-    st.title("🎸 「彈唱Mark」點歌單(含歌詞)")
+    st.title("🎸 「彈唱Mark」點歌單(內含歌詞)")
     st.caption("✨ 歡迎現場的朋友！點選下方歌單+看歌詞！")
     st.markdown("---")
 
-    st.markdown('<p style="font-size: 125%;">選到您喜歡的歌曲後，可在【彈唱Mark】IG留言「點歌」呦 <a href="https://www.instagram.com/mark.lin.tw?xtok=MXd0OHh4Y2o5MXFxNQ%3D%3D&utm_source=qr" target="_blank">(連結)</a></p>', unsafe_allow_html=True)
+    st.markdown(
+        '<p style="font-size: 125%;">選到您喜歡的歌曲後，可在【彈唱Mark】IG留言「點歌」呦 <a href="https://www.instagram.com/mark.lin.tw?xtok=MXd0OHh4Y2o5MXFxNQ%3D%3D&utm_source=qr" target="_blank">(連結)</a></p>',
+        unsafe_allow_html=True,
+    )
 
     # 預設展開 QR Code (expanded=True)
     with st.expander("📱 點我展開現場專用 QR Code", expanded=True):
@@ -547,10 +592,10 @@ else:
                 const currentUrl = window.parent.location.href;
                 const container = document.getElementById('qrcode-container');
                 container.innerHTML = '';
-                
+
                 const qrDiv = document.createElement('div');
                 container.appendChild(qrDiv);
-                
+
                 new QRCode(qrDiv, {
                     text: currentUrl,
                     width: 180,
@@ -559,7 +604,7 @@ else:
                     colorLight : "#ffffff",
                     correctLevel : QRCode.CorrectLevel.H
                 });
-                
+
                 const caption = document.createElement('p');
                 caption.style.cssText = "font-size: 14px; color: #31333F; margin-top: 10px; text-align: center;";
                 caption.innerText = "現場觀眾掃描此碼即可進入此點歌本";
@@ -636,13 +681,11 @@ else:
                             f'<div id="item_singer_{singer}"></div>',
                             unsafe_allow_html=True,
                         )
-                        is_active = (
-                            st.session_state.filter_type == "singer"
-                        ) and (st.session_state.chosen_filter_val == singer)
+                        is_active = (st.session_state.filter_type == "singer") and (
+                            st.session_state.chosen_filter_val == singer
+                        )
                         label_text = (
-                            f"👉 【 {singer} 】 👈"
-                            if is_active
-                            else f"👤 {singer}"
+                            f"👉 【 {singer} 】 👈" if is_active else f"👤 {singer}"
                         )
                         if st.button(
                             label_text,
@@ -670,13 +713,11 @@ else:
                             f'<div id="item_category_{cat}"></div>',
                             unsafe_allow_html=True,
                         )
-                        is_active = (
-                            st.session_state.filter_type == "category"
-                        ) and (st.session_state.chosen_filter_val == cat)
+                        is_active = (st.session_state.filter_type == "category") and (
+                            st.session_state.chosen_filter_val == cat
+                        )
                         label_text = (
-                            f"👉 【 {cat} 】 👈"
-                            if is_active
-                            else f"📁 {cat}"
+                            f"👉 【 {cat} 】 👈" if is_active else f"📁 {cat}"
                         )
                         if st.button(
                             label_text,
@@ -728,9 +769,7 @@ else:
             ].copy()
 
         # 歌曲名稱依筆劃順序排序
-        filtered_df["_stroke_key"] = filtered_df["歌曲名稱"].apply(
-            stroke_sort_key
-        )
+        filtered_df["_stroke_key"] = filtered_df["歌曲名稱"].apply(stroke_sort_key)
         filtered_df = filtered_df.sort_values("_stroke_key").drop(
             columns=["_stroke_key"]
         )
