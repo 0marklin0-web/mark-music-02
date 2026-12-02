@@ -849,6 +849,82 @@ else:
                     st.write("")  # 空行
             st.markdown("---")
 
+            # 📤 新增功能：分享選擇的歌曲（含歌詞）給朋友
+            share_title = f"🎸 「彈唱Mark」點歌分享：{actual_singer}《{st.session_state.chosen_song}》"
+            share_body = (
+                f"🎤 歌手：{actual_singer}\n"
+                f"🎵 歌曲：《{st.session_state.chosen_song}》\n"
+                f"{'─' * 16}\n"
+                f"{str(lyrics_text).strip()}\n"
+                f"{'─' * 16}\n"
+                f"🎸 來自「彈唱Mark」線上點歌本"
+            )
+            share_title_json = json.dumps(share_title)
+            share_body_json = json.dumps(share_body)
+
+            with st.expander("📤 分享這首歌與歌詞給朋友", expanded=True):
+                share_component_code = f"""
+                    <div style="display:flex; flex-direction:column; align-items:center; gap:8px; font-family: sans-serif;">
+                        <button id="share-lyrics-btn" style="
+                            width: 100%;
+                            height: 44px;
+                            border-radius: 10px;
+                            border: none;
+                            background: linear-gradient(135deg, #10b981 0%, #059669 100%);
+                            color: #ffffff;
+                            font-size: 17px;
+                            font-weight: 700;
+                            cursor: pointer;
+                            box-shadow: 0 3px 10px rgba(16, 185, 129, 0.35);
+                        ">📲 一鍵分享歌曲與歌詞（LINE / 複製）</button>
+                        <div id="share-status" style="font-size:14px; font-weight:700; color:#059669; min-height:20px;"></div>
+                    </div>
+                    <script>
+                        const shareTitle = {share_title_json};
+                        const shareBody = {share_body_json};
+                        const pageUrl = window.parent.location.href;
+                        const fullShareText = shareBody + "\\n" + pageUrl;
+
+                        document.getElementById("share-lyrics-btn").addEventListener("click", async function() {{
+                            const statusEl = document.getElementById("share-status");
+                            if (navigator.share) {{
+                                try {{
+                                    await navigator.share({{
+                                        title: shareTitle,
+                                        text: shareBody,
+                                        url: pageUrl
+                                    }});
+                                    statusEl.innerText = "✅ 已開啟系統分享選單！";
+                                    return;
+                                }} catch (err) {{
+                                    if (err && err.name === "AbortError") {{
+                                        return;
+                                    }}
+                                }}
+                            }}
+                            try {{
+                                await navigator.clipboard.writeText(fullShareText);
+                                statusEl.innerText = "✅ 已複製「歌曲＋完整歌詞＋網址」，快去貼上分享給朋友吧！";
+                            }} catch (e) {{
+                                const ta = document.createElement("textarea");
+                                ta.value = fullShareText;
+                                document.body.appendChild(ta);
+                                ta.select();
+                                document.execCommand("copy");
+                                document.body.removeChild(ta);
+                                statusEl.innerText = "✅ 已複製「歌曲＋完整歌詞＋網址」，快去貼上分享給朋友吧！";
+                            }}
+                        }});
+                    </script>
+                """
+                components.html(share_component_code, height=82)
+                st.text_area(
+                    "📋 或直接長按下方文字框全選複製：",
+                    value=share_body,
+                    height=140,
+                    key=f"share_text_box_{actual_singer}_{st.session_state.chosen_song}",
+                )
+
     # 執行自動平滑滾動的邏輯
     if st.session_state.scroll_target:
         target_id = st.session_state.scroll_target
