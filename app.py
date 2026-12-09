@@ -1,4 +1,5 @@
 import base64
+import html
 import io
 import json
 import locale
@@ -623,20 +624,25 @@ else:
     if "scroll_target" not in st.session_state:
         st.session_state.scroll_target = None
 
-    # 第一層：請選擇點歌方式 (歌手 vs 分類)
+    # 第一層：請選擇點歌方式 (歌手 vs 歌曲名稱 vs 分類)
     st.markdown('<div id="section_top"></div>', unsafe_allow_html=True)
     st.markdown("## 🎤 請選擇瀏覽與點歌方式：")
 
     search_by = st.radio(
         "請選擇分類依據：",
-        ["👤 按歌手查找", "📁 按風格分類查找"],
+        ["👤 按歌手查找", "🎵 按歌曲名稱查找", "📁 按風格分類查找"],
         horizontal=True,
         label_visibility="collapsed",
         key="search_by_radio",
     )
 
     # 判斷當前選擇的查找模式
-    current_mode = "singer" if "按歌手" in search_by else "category"
+    if "按歌手" in search_by:
+        current_mode = "singer"
+    elif "按歌曲名稱" in search_by:
+        current_mode = "song"
+    else:
+        current_mode = "category"
 
     # 如果切換了查找模式，自動清空先前的選項以確保畫面正常顯示對應清單
     if "last_mode" not in st.session_state:
@@ -647,6 +653,7 @@ else:
         st.session_state.filter_type = current_mode
         st.session_state.chosen_filter_val = None
         st.session_state.chosen_song = None
+        st.session_state.chosen_song_anchor = None
 
     if current_mode == "singer":
         # 🎯 新增：歌手名稱文字搜尋輸入框
@@ -677,8 +684,9 @@ else:
                 if i + j < len(singers):
                     singer = singers[i + j]
                     with cols[j]:
+                        safe_singer_id = html.escape(f"item_singer_{singer}", quote=True)
                         st.markdown(
-                            f'<div id="item_singer_{singer}"></div>',
+                            f'<div id="{safe_singer_id}"></div>',
                             unsafe_allow_html=True,
                         )
                         is_active = (st.session_state.filter_type == "singer") and (
@@ -698,6 +706,70 @@ else:
                             st.session_state.scroll_target = "section_songs"
                             st.rerun()
 
+    elif current_mode == "song":
+        # 🎯 新增：歌曲名稱文字搜尋輸入框
+        song_search = st.text_input(
+            "🔍 搜尋歌曲名稱：",
+            placeholder="請輸入歌曲關鍵字...",
+            key="song_search_input",
+        )
+
+        songs_df = df[df["歌曲名稱"].str.strip() != ""].copy()
+        songs_df["_stroke_key"] = songs_df["歌曲名稱"].apply(stroke_sort_key)
+        songs_df = songs_df.sort_values("_stroke_key").drop(columns=["_stroke_key"])
+
+        if song_search.strip():
+            songs_df = songs_df[
+                songs_df["歌曲名稱"]
+                .str.lower()
+                .str.contains(song_search.strip().lower(), regex=False)
+            ]
+
+        if songs_df.empty:
+            st.info("🔍 未找到符合關鍵字的歌曲。")
+
+        song_records = list(songs_df.iterrows())
+        # 2 欄並列排版
+        for i in range(0, len(song_records), 2):
+            cols = st.columns(2)
+            for j in range(2):
+                if i + j < len(song_records):
+                    idx, row = song_records[i + j]
+                    song = row["歌曲名稱"]
+                    singer_name = row["歌手名稱"]
+                    anchor_id = f"item_song_{idx}_{song}"
+                    with cols[j]:
+                        safe_song_id = html.escape(anchor_id, quote=True)
+                        st.markdown(
+                            f'<div id="{safe_song_id}"></div>',
+                            unsafe_allow_html=True,
+                        )
+                        is_selected = (
+                            st.session_state.chosen_song == song
+                            and getattr(
+                                st.session_state, "chosen_singer_for_song", ""
+                            )
+                            == singer_name
+                        )
+                        display_title = f"《 {song} 》{singer_name}"
+                        label_song = (
+                            f"🔥 正在播放：{display_title}"
+                            if is_selected
+                            else f"🎵 {display_title}"
+                        )
+                        if st.button(
+                            label_song,
+                            key=f"btn_direct_song_{idx}_{song}",
+                            use_container_width=True,
+                        ):
+                            st.session_state.filter_type = "song"
+                            st.session_state.chosen_filter_val = None
+                            st.session_state.chosen_song = song
+                            st.session_state.chosen_singer_for_song = singer_name
+                            st.session_state.chosen_song_anchor = anchor_id
+                            st.session_state.scroll_target = "section_lyrics"
+                            st.rerun()
+
     else:
         categories = sorted(
             [c for c in df["分類"].unique() if c.strip()], key=stroke_sort_key
@@ -709,8 +781,9 @@ else:
                 if i + j < len(categories):
                     cat = categories[i + j]
                     with cols[j]:
+                        safe_cat_id = html.escape(f"item_category_{cat}", quote=True)
                         st.markdown(
-                            f'<div id="item_category_{cat}"></div>',
+                            f'<div id="{safe_cat_id}"></div>',
                             unsafe_allow_html=True,
                         )
                         is_active = (st.session_state.filter_type == "category") and (
@@ -806,15 +879,29 @@ else:
         st.markdown("---")
 
         # ⬅️ 返回上一頁按鈕
-        if st.button(
-            "⬅️ 返回上一頁（歌曲清單）",
-            key="back_to_songs_btn",
-            use_container_width=True,
-            type="primary",
-        ):
-            st.session_state.chosen_song = None
-            st.session_state.scroll_target = "section_songs"
-            st.rerun()
+        if st.session_state.filter_type == "song":
+            if st.button(
+                "⬅️ 返回上一頁（選擇歌曲名稱）",
+                key="back_to_song_list_top_btn",
+                use_container_width=True,
+                type="primary",
+            ):
+                saved_anchor = getattr(
+                    st.session_state, "chosen_song_anchor", "section_top"
+                )
+                st.session_state.chosen_song = None
+                st.session_state.scroll_target = saved_anchor or "section_top"
+                st.rerun()
+        else:
+            if st.button(
+                "⬅️ 返回上一頁（歌曲清單）",
+                key="back_to_songs_btn",
+                use_container_width=True,
+                type="primary",
+            ):
+                st.session_state.chosen_song = None
+                st.session_state.scroll_target = "section_songs"
+                st.rerun()
 
         target_singer = getattr(
             st.session_state,
@@ -877,6 +964,20 @@ else:
                             cursor: pointer;
                             box-shadow: 0 3px 10px rgba(16, 185, 129, 0.35);
                         ">📲 一鍵分享歌曲與歌詞（LINE / 複製）</button>
+                        <a id="line-share-link" href="#" target="_blank" style="
+                            display: flex;
+                            align-items: center;
+                            justify-content: center;
+                            width: 100%;
+                            height: 42px;
+                            border-radius: 10px;
+                            background: #06C755;
+                            color: #ffffff;
+                            font-size: 16px;
+                            font-weight: 700;
+                            text-decoration: none;
+                            box-shadow: 0 3px 10px rgba(6, 199, 85, 0.3);
+                        ">💬 直接透過 LINE 傳送歌詞與網址</a>
                         <div id="share-status" style="font-size:14px; font-weight:700; color:#059669; min-height:20px;"></div>
                     </div>
                     <script>
@@ -884,6 +985,11 @@ else:
                         const shareBody = {share_body_json};
                         const pageUrl = window.parent.location.href;
                         const fullShareText = shareBody + "\\n" + pageUrl;
+
+                        const lineLinkEl = document.getElementById("line-share-link");
+                        if (lineLinkEl) {{
+                            lineLinkEl.href = "https://line.me/R/msg/text/?" + encodeURIComponent(fullShareText);
+                        }}
 
                         document.getElementById("share-lyrics-btn").addEventListener("click", async function() {{
                             const statusEl = document.getElementById("share-status");
@@ -902,43 +1008,36 @@ else:
                                     }}
                                 }}
                             }}
+
                             try {{
                                 await navigator.clipboard.writeText(fullShareText);
-                                statusEl.innerText = "✅ 已複製「歌曲＋完整歌詞＋網址」，快去貼上分享給朋友吧！";
-                            }} catch (e) {{
-                                const ta = document.createElement("textarea");
-                                ta.value = fullShareText;
-                                document.body.appendChild(ta);
-                                ta.select();
+                                statusEl.innerText = "📋 已複製歌詞與點歌連結，可直接貼上給朋友！";
+                            }} catch (copyErr) {{
+                                const textarea = document.createElement("textarea");
+                                textarea.value = fullShareText;
+                                document.body.appendChild(textarea);
+                                textarea.select();
                                 document.execCommand("copy");
-                                document.body.removeChild(ta);
-                                statusEl.innerText = "✅ 已複製「歌曲＋完整歌詞＋網址」，快去貼上分享給朋友吧！";
+                                document.body.removeChild(textarea);
+                                statusEl.innerText = "📋 已複製歌詞與點歌連結！";
                             }}
                         }});
                     </script>
                 """
-                components.html(share_component_code, height=82)
-                st.text_area(
-                    "📋 或直接長按下方文字框全選複製：",
-                    value=share_body,
-                    height=140,
-                    key=f"share_text_box_{actual_singer}_{st.session_state.chosen_song}",
-                )
+                components.html(share_component_code, height=130)
 
-    # 執行自動平滑滾動的邏輯
+    # --- 6. 自動平滑捲動至指定區塊錨點 ---
     if st.session_state.scroll_target:
-        target_id = st.session_state.scroll_target
-        st.session_state.scroll_target = None  # 清除狀態避免重複觸發
-        components.html(
-            f"""
+        target_id_json = json.dumps(st.session_state.scroll_target)
+        st.session_state.scroll_target = None
+        scroll_js = f"""
             <script>
                 setTimeout(function() {{
-                    const el = window.parent.document.getElementById('{target_id}');
-                    if (el) {{
-                        el.scrollIntoView({{ behavior: 'smooth', block: 'center' }});
+                    const targetEl = window.parent.document.getElementById({target_id_json});
+                    if (targetEl) {{
+                        targetEl.scrollIntoView({{ behavior: "smooth", block: "start" }});
                     }}
-                }}, 200);
+                }}, 120);
             </script>
-            """,
-            height=0,
-        )
+        """
+        components.html(scroll_js, height=0)
